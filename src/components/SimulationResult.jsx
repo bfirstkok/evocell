@@ -57,6 +57,18 @@ function SimulationResult({ result, onSave, onAgain, onEvolve, onContinue }) {
               ))}
             </div>
           )}
+          {result.mutations?.length > 0 && (
+            <div className="mt-4 rounded-md border border-yellow-200/20 bg-yellow-200/10 p-3">
+              <p className="text-xs font-black uppercase tracking-[0.18em] text-yellow-100">Fixed mutations</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {result.mutations.slice(-5).map((mutation) => (
+                  <span key={`${mutation.id}-${mutation.year}`} className="rounded-md border border-yellow-200/20 bg-slate-950/40 px-2 py-1 text-xs font-bold text-yellow-100">
+                    {mutation.name}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
 
         <div className="rounded-lg border border-cyan-300/15 bg-slate-950/60 p-5">
@@ -123,6 +135,16 @@ function SimulationResult({ result, onSave, onAgain, onEvolve, onContinue }) {
                 </span>
               </div>
               <p className="mt-2 text-sm leading-6 text-slate-300">{event.description}</p>
+              {event.incident && (
+                <p className="mt-2 rounded-md border border-yellow-200/15 bg-yellow-200/10 px-3 py-2 text-xs leading-5 text-yellow-50">
+                  {event.incident.title}: {event.incident.description}
+                </p>
+              )}
+              {event.mutation && (
+                <p className="mt-2 rounded-md border border-plasma/20 bg-plasma/10 px-3 py-2 text-xs leading-5 text-plasma">
+                  Mutation fixed: {event.mutation.name} - {event.mutation.description}
+                </p>
+              )}
               <p className="mt-3 text-xs uppercase tracking-[0.16em] text-cyan-100">
                 {event.effect} · ประชากร {event.population}
                 {event.stage ? ` · ${event.stage}` : ''}

@@ -240,6 +240,83 @@ const challengePool = [
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value))
 const allTraits = [...traits, ...advancedTraits, ...postLandTraits]
 
+const mutationCatalog = [
+  {
+    id: 'efficient-metabolism',
+    name: 'Efficient metabolism',
+    description: 'Cells waste less energy while dividing.',
+    stats: { energy: 1, reproduction: 1 },
+    population: 6
+  },
+  {
+    id: 'stress-proteins',
+    name: 'Stress proteins',
+    description: 'A protective protein fold helps the species survive harsh swings.',
+    stats: { adaptability: 1, heatResistance: 1 },
+    population: 4
+  },
+  {
+    id: 'thin-wall-drift',
+    name: 'Thin wall drift',
+    description: 'A faster cell wall saves energy but makes the species easier to damage.',
+    stats: { energy: 1, defense: -1 },
+    population: -3
+  },
+  {
+    id: 'oxygen-enzyme',
+    name: 'Oxygen enzyme',
+    description: 'A new enzyme reduces oxygen stress in unstable water.',
+    stats: { oxygenTolerance: 2 },
+    population: 5
+  },
+  {
+    id: 'signal-chemistry',
+    name: 'Signal chemistry',
+    description: 'Cells coordinate better and begin acting like a loose colony.',
+    stats: { adaptability: 2 },
+    population: 7,
+    stageBoost: 1
+  }
+]
+
+const environmentalIncidents = [
+  {
+    id: 'nutrient-bloom',
+    title: 'Nutrient bloom',
+    description: 'Extra minerals flood the habitat for one short evolutionary window.',
+    population: 10,
+    stat: 'energy'
+  },
+  {
+    id: 'predator-surge',
+    title: 'Predator surge',
+    description: 'A competing lineage starts hunting weaker cells.',
+    population: -14,
+    stat: 'defense'
+  },
+  {
+    id: 'temperature-shock',
+    title: 'Temperature shock',
+    description: 'Heat and cold swing quickly enough to test membrane stability.',
+    population: -12,
+    stat: 'heatResistance'
+  },
+  {
+    id: 'oxygen-pulse',
+    title: 'Oxygen pulse',
+    description: 'Reactive oxygen rises and rewards tolerant chemistry.',
+    population: -10,
+    stat: 'oxygenTolerance'
+  },
+  {
+    id: 'current-shift',
+    title: 'Current shift',
+    description: 'Moving water opens a new niche for mobile species.',
+    population: -8,
+    stat: 'mobility'
+  }
+]
+
 const createId = () => {
   if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID()
   return `species-${Date.now()}-${Math.random().toString(16).slice(2)}`
@@ -287,12 +364,14 @@ function EvolutionRun({ speciesName, initialTraitIds, initialCellModel = 'core',
   const [ownedBodyParts, setOwnedBodyParts] = useState(initialBodyParts)
   const [usedChallengeIds, setUsedChallengeIds] = useState([])
   const [timeline, setTimeline] = useState([])
+  const [mutations, setMutations] = useState([])
 
   const stats = useMemo(() => mergeStats(traitIds, bonusStats), [traitIds, bonusStats])
   const survivalChance = calculateSurvivalChance(stats, setup.environmentId, setup.difficultyId)
   const eligibleChallenges = challengePool.filter((item) => !item.minStage || stageIndex >= item.minStage)
   const freshChallenges = eligibleChallenges.filter((item) => !usedChallengeIds.includes(item.id))
   const challenge = (freshChallenges.length > 0 ? freshChallenges : eligibleChallenges)[step % (freshChallenges.length || eligibleChallenges.length)]
+  const incident = environmentalIncidents[(step + stageIndex + setup.timeRange.id) % environmentalIncidents.length]
   const year = Math.round(((step + 1) / totalSteps) * setup.timeRange.years)
   const availableTraits = allTraits.filter((trait) => !traitIds.includes(trait.id) && (!trait.unlockStage || trait.unlockStage <= stageIndex))
   const lockedTraits = allTraits.filter((trait) => !traitIds.includes(trait.id) && trait.unlockStage && trait.unlockStage > stageIndex)
@@ -307,31 +386,56 @@ function EvolutionRun({ speciesName, initialTraitIds, initialCellModel = 'core',
   const applyChoice = (choice) => {
     const pressure = Math.round(environment.volatility * difficulty.risk * (6 + Math.random() * 10))
     const statSupport = Math.round((stats.adaptability + stats.defense + stats.energy + stats.mobility) / 4)
-    const populationChange = Math.round(clamp(choice.population + statSupport - pressure, -42, 38))
-    const nextPopulation = clamp(population + populationChange, 0, 260)
+    const incidentSupport = Math.round((stats[incident.stat] || 0) * 2.4)
+    const incidentChange = Math.round(clamp(incident.population + incidentSupport - pressure / 2, -28, 24))
+    const mutationChance = clamp(18 + stats.mutationRate * 7 + stats.adaptability * 2 - difficulty.risk * 6, 8, 78)
+    const mutationHit = Math.random() * 100 < mutationChance
+    const mutation = mutationHit ? mutationCatalog[(step + stats.mutationRate + traitIds.length) % mutationCatalog.length] : null
+    const mutationPopulation = mutation?.population || 0
+    const populationChange = Math.round(clamp(choice.population + statSupport - pressure + incidentChange + mutationPopulation, -54, 50))
+    const nextPopulation = clamp(population + populationChange, 0, 280)
     const nextBonusStats = { ...bonusStats }
 
     Object.entries(choice.stats).forEach(([key, value]) => {
       nextBonusStats[key] = Math.max(0, (nextBonusStats[key] || 0) + value)
     })
 
+    if (mutation) {
+      Object.entries(mutation.stats).forEach(([key, value]) => {
+        nextBonusStats[key] = Math.max(0, (nextBonusStats[key] || 0) + value)
+      })
+    }
+
     const complexityGain =
       (choice.stageBoost || 0) +
+      (mutation?.stageBoost || 0) +
       (stats.adaptability >= 8 ? 1 : 0) +
       (stats.mobility >= 8 && stageIndex >= 4 ? 1 : 0) +
       (stats.energy >= 9 && stageIndex >= 6 ? 1 : 0)
 
     const nextStage = clamp(stageIndex + complexityGain, 1, stageNames.length - 1)
+    const nextMutations = mutation
+      ? [
+          ...mutations,
+          {
+            ...mutation,
+            year: formatYear(year),
+            populationChange: mutationPopulation
+          }
+        ]
+      : mutations
     const nextTimeline = [
       ...timeline,
       {
         year: formatYear(year),
         title: challenge.title,
         description: `${challenge.description} คุณเลือก "${choice.label}"`,
-        effect: choice.detail,
+        effect: `${choice.detail} | ${incident.title}${mutation ? ` | Mutation: ${mutation.name}` : ''}`,
         populationChange,
         population: nextPopulation,
-        stage: stageNames[nextStage]
+        stage: stageNames[nextStage],
+        incident,
+        mutation
       }
     ]
 
@@ -339,6 +443,7 @@ function EvolutionRun({ speciesName, initialTraitIds, initialCellModel = 'core',
     setPopulation(nextPopulation)
     setDnaPoints((current) => current + choice.dna + (populationChange > 0 ? 1 : 0))
     setStageIndex(nextStage)
+    setMutations(nextMutations)
     setUsedChallengeIds((current) => {
       const next = [...current, challenge.id]
       return next.length >= eligibleChallenges.length ? [] : next
@@ -346,7 +451,7 @@ function EvolutionRun({ speciesName, initialTraitIds, initialCellModel = 'core',
     setTimeline(nextTimeline)
 
     if (nextPopulation <= 0 || step + 1 >= totalSteps) {
-      finishRun(nextTimeline, nextPopulation, nextStage, nextBonusStats, traitIds)
+      finishRun(nextTimeline, nextPopulation, nextStage, nextBonusStats, traitIds, nextMutations)
       return
     }
 
@@ -371,7 +476,14 @@ function EvolutionRun({ speciesName, initialTraitIds, initialCellModel = 'core',
     if (part.stageBoost) setStageIndex((current) => clamp(current + part.stageBoost, 1, stageNames.length - 1))
   }
 
-  const finishRun = (finalTimeline = timeline, finalPopulation = population, finalStage = stageIndex, finalBonus = bonusStats, finalTraits = traitIds) => {
+  const finishRun = (
+    finalTimeline = timeline,
+    finalPopulation = population,
+    finalStage = stageIndex,
+    finalBonus = bonusStats,
+    finalTraits = traitIds,
+    finalMutations = mutations
+  ) => {
     const finalStats = mergeStats(finalTraits, finalBonus)
     const finalSurvival = calculateSurvivalChance(finalStats, setup.environmentId, setup.difficultyId)
     const outcome = pickOutcome(finalPopulation, finalStage, finalSurvival)
@@ -392,6 +504,7 @@ function EvolutionRun({ speciesName, initialTraitIds, initialCellModel = 'core',
         lifeStage: stageNames[finalStage],
         cellModel,
         bodyParts: ownedBodyParts,
+        mutations: finalMutations,
         finalPopulation: outcome === 'สูญพันธุ์' ? 0 : finalPopulation,
         events: finalTimeline
       },
@@ -423,6 +536,11 @@ function EvolutionRun({ speciesName, initialTraitIds, initialCellModel = 'core',
                 <span className="rounded-md bg-white/10 px-3 py-1 text-sm font-bold text-cyan-100">
                   DNA {dnaPoints}
                 </span>
+              </div>
+              <div className="mt-5 max-w-2xl rounded-lg border border-yellow-200/20 bg-yellow-200/10 p-4">
+                <p className="text-xs font-black uppercase tracking-[0.18em] text-yellow-100">Current event</p>
+                <h2 className="mt-1 text-lg font-black text-white">{incident.title}</h2>
+                <p className="mt-1 text-sm leading-6 text-slate-300">{incident.description}</p>
               </div>
             </div>
           </div>
@@ -548,6 +666,22 @@ function EvolutionRun({ speciesName, initialTraitIds, initialCellModel = 'core',
           </div>
         </div>
         <StatsPanel stats={stats} />
+        <div className="rounded-lg border border-cyan-300/15 bg-slate-950/60 p-4">
+          <p className="text-sm font-black uppercase tracking-[0.18em] text-cyan-100">Mutation log</p>
+          {mutations.length === 0 ? (
+            <p className="mt-3 text-sm leading-6 text-slate-400">No stable mutation has fixed in the population yet.</p>
+          ) : (
+            <div className="mt-3 space-y-3">
+              {mutations.slice(-4).map((mutation) => (
+                <div key={`${mutation.id}-${mutation.year}`} className="rounded-md border border-plasma/20 bg-plasma/10 p-3">
+                  <p className="text-xs font-bold text-plasma">{mutation.year}</p>
+                  <p className="mt-1 font-black text-white">{mutation.name}</p>
+                  <p className="mt-1 text-xs leading-5 text-slate-300">{mutation.description}</p>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
         <div className="grid grid-cols-2 gap-3">
           <button onClick={onBack} className="rounded-md border border-white/10 bg-white/5 px-4 py-3 font-bold text-slate-200">
             ย้อนกลับ
