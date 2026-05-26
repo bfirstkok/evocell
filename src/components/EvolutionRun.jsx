@@ -224,6 +224,39 @@ const challengePool = [
     ]
   },
   {
+    id: 'acid-rain',
+    title: 'ฝนกรดจากชั้นบรรยากาศ',
+    description: 'สารเคมีจากอากาศละลายลงน้ำ ทำให้เยื่อหุ้มและระบบซ่อมแซมถูกทดสอบ',
+    image: '/assets/ui/env-volcanic-coast.jpg',
+    choices: [
+      { label: 'หนาเยื่อหุ้มเซลล์', detail: '+การป้องกัน -พลังงาน', stats: { defense: 2, energy: -1 }, population: 3, dna: 2 },
+      { label: 'เร่งซ่อมแซมโมเลกุล', detail: '+การปรับตัว +ทนความร้อน', stats: { adaptability: 2, heatResistance: 1 }, population: 5, dna: 2 },
+      { label: 'อพยพตามกระแสน้ำ', detail: '+การเคลื่อนที่', stats: { mobility: 2 }, population: 1, dna: 3 }
+    ]
+  },
+  {
+    id: 'light-window',
+    title: 'แสงเปิดช่องพลังงานใหม่',
+    description: 'แสงผ่านลงมาถึงผิวน้ำมากขึ้น สายพันธุ์ที่เก็บพลังงานได้ดีจะโตเร็ว',
+    image: '/assets/ui/env-shallow-pond.jpg',
+    choices: [
+      { label: 'พัฒนาเม็ดสีรับแสง', detail: '+พลังงาน +การปรับตัว', stats: { energy: 2, adaptability: 1 }, population: 10, dna: 2 },
+      { label: 'หลบแสงแรงในตะกอน', detail: '+การป้องกัน +ทนความร้อน', stats: { defense: 1, heatResistance: 1 }, population: 4, dna: 2 },
+      { label: 'แบ่งตัวช่วงกลางวัน', detail: '+การสืบพันธุ์ +อัตรากลายพันธุ์', stats: { reproduction: 2, mutationRate: 1 }, population: 8, dna: 1 }
+    ]
+  },
+  {
+    id: 'viral-wave',
+    title: 'คลื่นไวรัสจุลชีพ',
+    description: 'ไวรัสเริ่มโจมตีเซลล์ที่เหมือนกันมากเกินไป ความหลากหลายจึงมีค่า',
+    image: '/assets/ui/outcome-mutated.jpg',
+    choices: [
+      { label: 'เพิ่มความหลากหลาย', detail: '+อัตรากลายพันธุ์ +การปรับตัว', stats: { mutationRate: 2, adaptability: 1 }, population: 2, dna: 3 },
+      { label: 'สร้างสารต้านไวรัส', detail: '+การป้องกัน', stats: { defense: 3 }, population: 6, dna: 2 },
+      { label: 'ลดการรวมกลุ่มชั่วคราว', detail: '+การเคลื่อนที่ -การสืบพันธุ์', stats: { mobility: 2, reproduction: -1 }, population: -2, dna: 3 }
+    ]
+  },
+  {
     id: 'intelligence',
     title: 'สัญญาณของสติปัญญา',
     description: 'การจำเส้นทาง จดจำภัย และร่วมมือกันเริ่มสร้างข้อได้เปรียบเหนือพละกำลังเพียงอย่างเดียว',
@@ -239,6 +272,22 @@ const challengePool = [
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value))
 const allTraits = [...traits, ...advancedTraits, ...postLandTraits]
+
+const statLabels = {
+  energy: 'พลังงาน',
+  defense: 'การป้องกัน',
+  mobility: 'การเคลื่อนที่',
+  reproduction: 'การสืบพันธุ์',
+  adaptability: 'การปรับตัว',
+  mutationRate: 'อัตรากลายพันธุ์',
+  oxygenTolerance: 'ทนออกซิเจน',
+  heatResistance: 'ทนความร้อน'
+}
+
+const formatStatChanges = (stats) =>
+  Object.entries(stats)
+    .map(([key, value]) => `${value > 0 ? '+' : ''}${value} ${statLabels[key] || key}`)
+    .join(', ')
 
 const mutationCatalog = [
   {
@@ -314,6 +363,34 @@ const environmentalIncidents = [
     description: 'Moving water opens a new niche for mobile species.',
     population: -8,
     stat: 'mobility'
+  },
+  {
+    id: 'mineral-crash',
+    title: 'Mineral crash',
+    description: 'Useful chemicals drop suddenly and only efficient cells keep dividing.',
+    population: -11,
+    stat: 'energy'
+  },
+  {
+    id: 'shelter-pocket',
+    title: 'Shelter pocket',
+    description: 'A calm pocket of habitat lets stable colonies rebuild population.',
+    population: 8,
+    stat: 'adaptability'
+  },
+  {
+    id: 'membrane-toxin',
+    title: 'Membrane toxin',
+    description: 'New toxins attack weak membranes and reward defensive chemistry.',
+    population: -13,
+    stat: 'defense'
+  },
+  {
+    id: 'warm-current',
+    title: 'Warm current',
+    description: 'A warm current changes the habitat faster than slow lineages can follow.',
+    population: -9,
+    stat: 'heatResistance'
   }
 ]
 
@@ -363,6 +440,8 @@ function EvolutionRun({ speciesName, initialTraitIds, initialCellModel = 'core',
   const [cellModel, setCellModel] = useState(initialCellModel)
   const [ownedBodyParts, setOwnedBodyParts] = useState(initialBodyParts)
   const [usedChallengeIds, setUsedChallengeIds] = useState([])
+  const [usedIncidentIds, setUsedIncidentIds] = useState([])
+  const [usedMutationIds, setUsedMutationIds] = useState([])
   const [timeline, setTimeline] = useState([])
   const [mutations, setMutations] = useState([])
 
@@ -371,7 +450,9 @@ function EvolutionRun({ speciesName, initialTraitIds, initialCellModel = 'core',
   const eligibleChallenges = challengePool.filter((item) => !item.minStage || stageIndex >= item.minStage)
   const freshChallenges = eligibleChallenges.filter((item) => !usedChallengeIds.includes(item.id))
   const challenge = (freshChallenges.length > 0 ? freshChallenges : eligibleChallenges)[step % (freshChallenges.length || eligibleChallenges.length)]
-  const incident = environmentalIncidents[(step + stageIndex + setup.timeRange.id) % environmentalIncidents.length]
+  const freshIncidents = environmentalIncidents.filter((item) => !usedIncidentIds.includes(item.id))
+  const incidentPool = freshIncidents.length > 0 ? freshIncidents : environmentalIncidents
+  const incident = incidentPool[(step + stageIndex + traitIds.length) % incidentPool.length]
   const year = Math.round(((step + 1) / totalSteps) * setup.timeRange.years)
   const availableTraits = allTraits.filter((trait) => !traitIds.includes(trait.id) && (!trait.unlockStage || trait.unlockStage <= stageIndex))
   const lockedTraits = allTraits.filter((trait) => !traitIds.includes(trait.id) && trait.unlockStage && trait.unlockStage > stageIndex)
@@ -390,7 +471,9 @@ function EvolutionRun({ speciesName, initialTraitIds, initialCellModel = 'core',
     const incidentChange = Math.round(clamp(incident.population + incidentSupport - pressure / 2, -28, 24))
     const mutationChance = clamp(18 + stats.mutationRate * 7 + stats.adaptability * 2 - difficulty.risk * 6, 8, 78)
     const mutationHit = Math.random() * 100 < mutationChance
-    const mutation = mutationHit ? mutationCatalog[(step + stats.mutationRate + traitIds.length) % mutationCatalog.length] : null
+    const freshMutations = mutationCatalog.filter((item) => !usedMutationIds.includes(item.id))
+    const mutationPool = freshMutations.length > 0 ? freshMutations : mutationCatalog
+    const mutation = mutationHit ? mutationPool[(step + stats.mutationRate + traitIds.length) % mutationPool.length] : null
     const mutationPopulation = mutation?.population || 0
     const populationChange = Math.round(clamp(choice.population + statSupport - pressure + incidentChange + mutationPopulation, -54, 50))
     const nextPopulation = clamp(population + populationChange, 0, 280)
@@ -430,11 +513,14 @@ function EvolutionRun({ speciesName, initialTraitIds, initialCellModel = 'core',
         year: formatYear(year),
         title: challenge.title,
         description: `${challenge.description} คุณเลือก "${choice.label}"`,
-        effect: `${choice.detail} | ${incident.title}${mutation ? ` | Mutation: ${mutation.name}` : ''}`,
+        effect: choice.detail,
+        choiceLabel: choice.label,
         populationChange,
         population: nextPopulation,
         stage: stageNames[nextStage],
+        incidentChange,
         incident,
+        mutationPopulation,
         mutation
       }
     ]
@@ -444,6 +530,16 @@ function EvolutionRun({ speciesName, initialTraitIds, initialCellModel = 'core',
     setDnaPoints((current) => current + choice.dna + (populationChange > 0 ? 1 : 0))
     setStageIndex(nextStage)
     setMutations(nextMutations)
+    setUsedIncidentIds((current) => {
+      const next = [...current, incident.id]
+      return next.length >= environmentalIncidents.length ? [] : next
+    })
+    if (mutation) {
+      setUsedMutationIds((current) => {
+        const next = [...current, mutation.id]
+        return next.length >= mutationCatalog.length ? [] : next
+      })
+    }
     setUsedChallengeIds((current) => {
       const next = [...current, challenge.id]
       return next.length >= eligibleChallenges.length ? [] : next
@@ -526,6 +622,20 @@ function EvolutionRun({ speciesName, initialTraitIds, initialCellModel = 'core',
               </p>
               <h1 className="mt-3 text-4xl font-black text-white">{challenge.title}</h1>
               <p className="mt-3 max-w-2xl text-slate-300">{challenge.description}</p>
+              <div className="mt-5 grid gap-3 sm:grid-cols-3">
+                <div className="rounded-md border border-cyan-300/15 bg-slate-950/55 p-3">
+                  <p className="text-xs font-black uppercase tracking-[0.16em] text-slate-400">Goal</p>
+                  <p className="mt-1 text-sm font-bold text-white">Keep population alive and push to the next life stage.</p>
+                </div>
+                <div className="rounded-md border border-cyan-300/15 bg-slate-950/55 p-3">
+                  <p className="text-xs font-black uppercase tracking-[0.16em] text-slate-400">Spend DNA</p>
+                  <p className="mt-1 text-sm font-bold text-white">Buy traits or body parts between events.</p>
+                </div>
+                <div className="rounded-md border border-cyan-300/15 bg-slate-950/55 p-3">
+                  <p className="text-xs font-black uppercase tracking-[0.16em] text-slate-400">Watch pressure</p>
+                  <p className="mt-1 text-sm font-bold text-white">Each event has one stat that counters it.</p>
+                </div>
+              </div>
               <div className="mt-5 flex flex-wrap gap-2">
                 <span className="rounded-md bg-plasma/15 px-3 py-1 text-sm font-bold text-plasma">
                   ขั้นวิวัฒนาการ: {stageNames[stageIndex]}
@@ -541,6 +651,14 @@ function EvolutionRun({ speciesName, initialTraitIds, initialCellModel = 'core',
                 <p className="text-xs font-black uppercase tracking-[0.18em] text-yellow-100">Current event</p>
                 <h2 className="mt-1 text-lg font-black text-white">{incident.title}</h2>
                 <p className="mt-1 text-sm leading-6 text-slate-300">{incident.description}</p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <span className="rounded-md bg-slate-950/50 px-2 py-1 text-xs font-bold text-yellow-50">
+                    ใช้ {statLabels[incident.stat]} ต้านเหตุการณ์นี้
+                  </span>
+                  <span className={`rounded-md px-2 py-1 text-xs font-bold ${incident.population >= 0 ? 'bg-biogreen/15 text-biogreen' : 'bg-hazard/15 text-hazard'}`}>
+                    แรงกดดันพื้นฐาน {incident.population >= 0 ? '+' : ''}{incident.population}
+                  </span>
+                </div>
               </div>
             </div>
           </div>
@@ -555,7 +673,16 @@ function EvolutionRun({ speciesName, initialTraitIds, initialCellModel = 'core',
               >
                 <h2 className="font-black text-white">{choice.label}</h2>
                 <p className="mt-2 text-sm leading-6 text-slate-300">{choice.detail}</p>
-                <p className="mt-3 text-xs font-bold uppercase tracking-[0.16em] text-biogreen">ได้ DNA +{choice.dna}</p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <span className={`rounded-md px-2 py-1 text-xs font-black ${choice.population >= 0 ? 'bg-biogreen/15 text-biogreen' : 'bg-hazard/15 text-hazard'}`}>
+                    ประชากร {choice.population >= 0 ? '+' : ''}{choice.population}
+                  </span>
+                  <span className="rounded-md bg-plasma/15 px-2 py-1 text-xs font-black text-plasma">DNA +{choice.dna}</span>
+                  {choice.stageBoost ? (
+                    <span className="rounded-md bg-cyan-300/15 px-2 py-1 text-xs font-black text-cyan-100">stage +{choice.stageBoost}</span>
+                  ) : null}
+                </div>
+                <p className="mt-3 text-xs leading-5 text-slate-400">{formatStatChanges(choice.stats)}</p>
               </motion.button>
             ))}
           </div>

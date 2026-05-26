@@ -135,6 +135,21 @@ function SimulationResult({ result, onSave, onAgain, onEvolve, onContinue }) {
                 </span>
               </div>
               <p className="mt-2 text-sm leading-6 text-slate-300">{event.description}</p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <span className="rounded-md bg-white/10 px-2 py-1 text-xs font-bold text-cyan-100">
+                  เลือก: {event.choiceLabel || event.effect}
+                </span>
+                {typeof event.incidentChange === 'number' && (
+                  <span className={`rounded-md px-2 py-1 text-xs font-bold ${event.incidentChange >= 0 ? 'bg-biogreen/15 text-biogreen' : 'bg-hazard/15 text-hazard'}`}>
+                    event {event.incidentChange >= 0 ? '+' : ''}{event.incidentChange}
+                  </span>
+                )}
+                {event.mutation && (
+                  <span className={`rounded-md px-2 py-1 text-xs font-bold ${(event.mutationPopulation || 0) >= 0 ? 'bg-plasma/15 text-plasma' : 'bg-hazard/15 text-hazard'}`}>
+                    mutation {(event.mutationPopulation || 0) >= 0 ? '+' : ''}{event.mutationPopulation || 0}
+                  </span>
+                )}
+              </div>
               {event.incident && (
                 <p className="mt-2 rounded-md border border-yellow-200/15 bg-yellow-200/10 px-3 py-2 text-xs leading-5 text-yellow-50">
                   {event.incident.title}: {event.incident.description}
